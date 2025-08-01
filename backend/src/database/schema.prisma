@@ -1,0 +1,184 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  phone     String?
+  role      UserRole @default(VISITOR)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  tickets    Ticket[]
+  payments   Payment[]
+  sessions   Session[]
+  analytics  Analytics[]
+
+  @@map("users")
+}
+
+model Exhibit {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  imageUrl    String?
+  price       Decimal  @db.Decimal(10, 2)
+  capacity    Int
+  duration    Int      // in minutes
+  isActive    Boolean  @default(true)
+  category    String
+  tags        String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  tickets Ticket[]
+
+  @@map("exhibits")
+}
+
+model Ticket {
+  id        String        @id @default(cuid())
+  userId    String
+  exhibitId String
+  quantity  Int
+  totalPrice Decimal      @db.Decimal(10, 2)
+  status    TicketStatus  @default(PENDING)
+  visitDate DateTime
+  timeSlot  String?
+  ticketCode String       @unique
+  qrCode    String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id])
+  exhibit Exhibit @relation(fields: [exhibitId], references: [id])
+  payment Payment?
+
+  @@map("tickets")
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  ticketId      String        @unique
+  userId        String
+  amount        Decimal       @db.Decimal(10, 2)
+  currency      String        @default("USD")
+  status        PaymentStatus @default(PENDING)
+  paymentMethod String
+  transactionId String?
+  stripePaymentIntentId String?
+  refunded      Boolean       @default(false)
+  refundAmount  Decimal?      @db.Decimal(10, 2)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  ticket Ticket @relation(fields: [ticketId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@map("payments")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("sessions")
+}
+
+model ChatbotSession {
+  id        String   @id @default(cuid())
+  sessionId String   @unique
+  language  String   @default("en")
+  context   Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("chatbot_sessions")
+}
+
+model Analytics {
+  id        String   @id @default(cuid())
+  userId    String?
+  eventType String
+  eventData Json?
+  timestamp DateTime @default(now())
+
+  // Relations
+  user User? @relation(fields: [userId], references: [id])
+
+  @@map("analytics")
+}
+
+model Promotion {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  discount    Decimal  @db.Decimal(5, 2) // percentage
+  code        String   @unique
+  isActive    Boolean  @default(true)
+  validFrom   DateTime
+  validUntil  DateTime
+  maxUses     Int?
+  usedCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("promotions")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+  VISITOR
+}
+
+enum TicketStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  USED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+  CANCELLED
+} 
